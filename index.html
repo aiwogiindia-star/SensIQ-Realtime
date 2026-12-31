@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="locked">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -348,9 +348,60 @@ footer{background:var(--navy);padding:5rem 5% 2rem;border-top:1px solid rgba(255
 .rev.vis{opacity:1;transform:none;}
 @media(max-width:1024px){.hin,.hwl,.dl,.vin,.um-row{grid-template-columns:1fr;gap:3rem;} .hvis{display:none;} .fgrid,.rl,.tgrid{grid-template-columns:1fr 1fr;} .fg{grid-template-columns:1fr 1fr;} .flay{grid-template-columns:1fr;} .ipanel.active{grid-template-columns:1fr;} .um-row:nth-child(even) .um-shot,.um-row:nth-child(even) .um-copy{order:unset;}}
 @media(max-width:640px){.nl{display:none;} .fgrid,.rl,.tgrid{grid-template-columns:1fr;} .si{flex-direction:column;} .hmet{flex-direction:column;} .hmi{border-right:none;border-bottom:1px solid var(--br);} .hmi:last-child{border-bottom:none;} .fg{grid-template-columns:1fr;} #cur,#curR{display:none;}}
+/* ── Passkey gate ── */
+html.locked{overflow:hidden;}
+html.locked body>*:not(#gate):not(#cur):not(#curR){visibility:hidden!important;}
+#gate{display:none;}
+html.locked #gate{display:flex;position:fixed;inset:0;z-index:9000;align-items:center;justify-content:center;padding:1.5rem;background:var(--bg2);overflow:auto;}
+.gbox{width:100%;max-width:380px;margin:auto;padding:2.5rem 2rem;background:var(--bg);border:1px solid var(--br);border-radius:var(--r);box-shadow:var(--shl);text-align:center;}
+.gbox label{display:block;margin:1.25rem 0 1rem;font-weight:600;color:var(--t2);}
+#gkey{width:100%;height:64px;padding:0 0 0 .6em;font-family:var(--mono);font-size:1.75rem;letter-spacing:.6em;text-align:center;color:var(--navy);background:var(--bg2);border:1.5px solid var(--br2);border-radius:12px;outline:none;}
+#gkey:focus{border-color:var(--blue);box-shadow:0 0 0 4px var(--bl);}
+#gkey[aria-invalid="true"]{border-color:var(--red);}
+#gerr{min-height:1.6em;margin:.6rem 0;font-size:.88rem;font-weight:600;color:#b91c1c;}
+.gbox .bp{width:100%;justify-content:center;}
 </style>
 </head>
 <body>
+<div id="gate" role="dialog" aria-modal="true" aria-label="Passkey required">
+  <form class="gbox" id="gform" novalidate>
+    <div class="logo">Sens<span class="la">IQ</span> Realtime</div>
+    <label for="gkey">Enter the 4-digit passkey to continue</label>
+    <input id="gkey" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="gerr" autofocus>
+    <p id="gerr" role="alert"></p>
+    <button type="submit" class="bp lg">Enter site</button>
+    <noscript><p>Please turn on JavaScript to enter the passkey.</p></noscript>
+  </form>
+</div>
+<script>
+/* Passkey gate: runs before the rest of the page loads. To change the passkey,
+   set HASH to the SHA-256 (hex) of "sensiq-gate:" followed by the new 4 digits. */
+(function(){
+  var HASH='42b2334cf45104bd79ad03ea5dfdd5ea2ea0c322a94f740eb0327564293bae19';
+  var root=document.documentElement,key=document.getElementById('gkey'),err=document.getElementById('gerr');
+  function unlock(){root.classList.remove('locked');}
+  try{if(sessionStorage.getItem('sensiq-gate')===HASH){unlock();return;}}catch(e){}
+  function fail(msg){err.textContent=msg;key.setAttribute('aria-invalid','true');key.focus();}
+  function check(){
+    var v=key.value;
+    if(v.length!==4){fail('Enter all 4 digits.');return;}
+    if(!window.crypto||!crypto.subtle){fail('Open this page over https to continue.');return;}
+    crypto.subtle.digest('SHA-256',new TextEncoder().encode('sensiq-gate:'+v)).then(function(buf){
+      if(key.value!==v)return;
+      var hex=Array.from(new Uint8Array(buf),function(b){return b.toString(16).padStart(2,'0');}).join('');
+      if(hex===HASH){try{sessionStorage.setItem('sensiq-gate',HASH);}catch(e){}key.blur();unlock();}
+      else{key.value='';fail('Incorrect passkey. Try again.');}
+    });
+  }
+  key.addEventListener('input',function(){
+    key.value=key.value.replace(/[^0-9]/g,'');
+    if(key.value){err.textContent='';key.removeAttribute('aria-invalid');}
+    if(key.value.length===4)check();
+  });
+  document.getElementById('gform').addEventListener('submit',function(e){e.preventDefault();check();});
+  key.focus();
+})();
+</script>
 <div id="cur"></div><div id="curR"></div>
 <nav id="nav">
   <a href="#" class="logo">Sens<span class="la">IQ</span> Realtime</a>
